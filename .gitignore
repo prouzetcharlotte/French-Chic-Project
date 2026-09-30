@@ -1,0 +1,9 @@
+# Fichiers générés par la compilation
+/build/
+/dist/
+
+# Réglages NetBeans propres à chaque ordinateur
+/nbproject/private/
+
+# Aides de la prof (non partagées)
+/aides/
