@@ -86,5 +86,5 @@ Exemple : `Ajoute la méthode retirerDuStock à Produit`.
 | Katell Nio           | Scrum Master   |
 | Zineb Ziad           | Product Owner  |
 | Safia Zaari          | Développeuse   |
-| Elsa Cateau          | Développeuse   |
+| Elsa Catteau          | Développeuse   |
 | Yseult Canac--Pons   | Développeuse   |
