@@ -1,6 +1,6 @@
 
 import data.Product;
-import vue.VueJetable;
+import frenchchic.VueJetable;
 
 /**
  *
