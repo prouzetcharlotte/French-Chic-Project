@@ -11,50 +11,48 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+import data.Product;
+
 public class VueJetable {
 
-    static JFrame frame;
+    private static JFrame frame;
 
-    // Produit du jour
-    static String nomProduit = "Pull en lin"; //titre
-    static double prixProduit = 29.99;   //prix
-    static int stock = 12;    //stock total
+    public static void afficherProduitDuJour(final Product produit) {
+        if (produit == null) {
+            return;
+        }
 
-    public static void main(String[] args) {
-        afficherProduitDuJour();
-    }
-
-    private static void afficherProduitDuJour() {
         frame = new JFrame();
         frame.setTitle("French Chic - Produit du jour");
         frame.setSize(650, 500);
         frame.setLocationRelativeTo(null);
         frame.setResizable(false);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        
         JPanel panel = new JPanel();
         panel.setBackground(Color.WHITE);
         frame.setContentPane(panel);
         frame.setLayout(null);
 
-        // Titre
+        // Titre principal
         JLabel title = new JLabel("French Chic");
         title.setLocation(150, 30);
         title.setSize(1000, 100);
         title.setFont(new Font("", Font.PLAIN, 70));
         title.setForeground(Color.PINK);
 
-        // Produit du jour
-        JLabel produitLabel = new JLabel("Produit du jour : " + nomProduit + " au prix de " + prixProduit + "€");
+        // Informations sur le produit issues de l'objet Product
+        JLabel produitLabel = new JLabel("Produit du jour : " + produit.getName() + " au prix de " + produit.getPrice() + "€");
         produitLabel.setSize(500, 20);
         produitLabel.setLocation(150, 170);
 
-        // Stock
-        final JLabel stockLabel = new JLabel("Stock : " + stock + " articles");
+        // Stock mis à jour dynamiquement depuis l'objet Product
+        final JLabel stockLabel = new JLabel("Stock : " + produit.getStock() + " articles");
         stockLabel.setSize(500, 20);
         stockLabel.setLocation(150, 200);
 
-        // Quantité
-        JLabel quantiteLabel = new JLabel("Quantite");
+        // Champ Quantité
+        JLabel quantiteLabel = new JLabel("Quantité");
         quantiteLabel.setSize(120, 20);
         quantiteLabel.setLocation(150, 245);
 
@@ -62,16 +60,17 @@ public class VueJetable {
         quantiteField.setSize(50, 30);
         quantiteField.setLocation(220, 240);
 
-        // Bouton acheter
+        // Bouton Acheter
         JButton acheter = new JButton("Acheter");
         acheter.setSize(200, 30);
         acheter.setLocation(150, 290);
 
-        // Message de confirmation ou d'erreur
+        // Zone de message d'information
         final JLabel message = new JLabel("");
         message.setSize(500, 30);
         message.setLocation(150, 340);
 
+        // Action sur le bouton Acheter (Utilisation de la logique metier de Product)
         acheter.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -82,12 +81,19 @@ public class VueJetable {
                     quantite = 0;
                 }
 
-                if (quantite >= 1 && quantite <= stock) {
-                    stock = stock - quantite;
-                    stockLabel.setText("Stock : " + stock + " articles");
-                    message.setText("Achat confirmé ! Il reste " + stock + " articles.");
+                if (quantite < 1) {
+                    message.setText("Veuillez entrer une quantité valide (au moins 1).");
+                    return;
+                }
+
+                // Appel de la méthode métier decrementStock de la classe Product
+                boolean succes = produit.decrementStock(quantite);
+
+                if (succes) {
+                    stockLabel.setText("Stock : " + produit.getStock() + " articles");
+                    message.setText("Achat confirmé ! Il reste " + produit.getStock() + " articles.");
                 } else {
-                    message.setText("Quantité indisponible : il ne reste que " + stock + " articles.");
+                    message.setText("Quantité indisponible : il ne reste que " + produit.getStock() + " articles.");
                 }
             }
         });

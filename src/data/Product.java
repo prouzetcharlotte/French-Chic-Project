@@ -4,9 +4,8 @@ import java.util.UUID;
 import java.util.ArrayList;
 
 /**
- * Article vendu dans la boutique
  * 
- * @author Yseult Canac--Pons
+ * @author Charlotte Prouzet
  */
 
 public class Product {
