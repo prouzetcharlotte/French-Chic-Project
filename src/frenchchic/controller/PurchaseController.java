@@ -1,7 +1,7 @@
 package frenchchic.controller;
 
-import frenchchic.view.ProductOfTheDayView;
 import frenchchic.model.Product;
+import frenchchic.view.ProductOfTheDayView;
 
 /**
  * Contrôleur de l'achat du produit du jour.
@@ -44,9 +44,9 @@ public class PurchaseController {
     /**
      * Traite un achat à partir de la quantité saisie.
      * <p>
-     * Si la saisie n'est pas un entier strictement positif, un message d'erreur
-     * est affiché. Sinon, la quantité est retirée du stock si celui-ci est
-     * suffisant, et la vue est mise à jour.
+     * Affiche une erreur si la saisie n'est pas un entier strictement positif
+     * ou si le stock est insuffisant. Sinon, retire la quantité du stock,
+     * met à jour la vue et signale la rupture si le stock tombe à zéro.
      *
      * @param quantityInput le texte saisi dans le champ quantité
      */
@@ -55,21 +55,24 @@ public class PurchaseController {
         try {
             quantity = Integer.parseInt(quantityInput.trim());
         } catch (NumberFormatException e) {
-            quantity = 0;
-        }
-
-        if (quantity < 1) {
-            view.showMessage("Veuillez saisir une quantité valide.");
+            view.showError("Veuillez saisir un entier valide.");
             return;
         }
 
-        boolean success = product.decrementStock(quantity);
+        if (quantity <= 0) {
+            view.showError("La quantité doit être supérieure à zéro.");
+            return;
+        }
 
-        if (success) {
+        if (product.decrementStock(quantity)) {
             view.updateStock(product.getStock());
-            view.showMessage("Achat effectué : " + quantity + " article(s).");
+            view.showSuccess("Achat confirmé (" + quantity + " article(s)) !");
+
+            if (product.getStock() == 0) {
+                view.showOutOfStock();
+            }
         } else {
-            view.showMessage("Quantité insuffisante en stock.");
+            view.showError("Stock insuffisant (reste : " + product.getStock() + ").");
         }
     }
 }
