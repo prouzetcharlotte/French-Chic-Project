@@ -1,19 +1,24 @@
-
 import data.Product;
-import frenchchic.VueJetable;
+import frenchchic.PurchaseController;
 
 /**
- *
- * @author Charlotte Prouzet
+ * Point d'entrée de l'application French Chic.
+ * <p>
+ * Crée le produit du jour et ouvre la fenêtre qui permet de l'acheter.
  */
-
 public class Sprint12026 {
-    public static void main(String[] args){
-        //On instancie le produit du jour (Données métier)
-        Product produitDuJour = new Product("Pull en lin", "Pull léger et confortable", 12, 29.99);
-        produitDuJour.setOfTheDay(true);
 
-        //Lancement de la vue affichant le produit du jour
-        VueJetable.afficherProduitDuJour(produitDuJour);
+    /**
+     * Lance l'application.
+     *
+     * @param args arguments de la ligne de commande (non utilisés)
+     */
+    public static void main(String[] args) {
+        // On instancie le produit du jour (données métier)
+        Product productOfTheDay = new Product("Pull en lin", "Pull léger et confortable", 12, 29.99);
+        productOfTheDay.setOfTheDay(true);
+
+        // Le contrôleur crée la vue et affiche la fenêtre du produit du jour
+        PurchaseController.showProductOfTheDay(productOfTheDay);
     }
 }

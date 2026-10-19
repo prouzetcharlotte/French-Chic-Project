@@ -3,11 +3,6 @@ package data;
 import java.util.UUID;
 import java.util.ArrayList;
 
-/**
- * 
- * @author Charlotte Prouzet
- */
-
 public class Product {
     private static final ArrayList<Product> products = new ArrayList<>();
     
