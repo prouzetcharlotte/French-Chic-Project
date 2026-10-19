@@ -1,12 +1,14 @@
-import data.Product;
-import frenchchic.PurchaseController;
+package frenchchic;
+
+import frenchchic.model.Product;
+import frenchchic.controller.PurchaseController;
 
 /**
  * Point d'entrée de l'application French Chic.
  * <p>
  * Crée le produit du jour et ouvre la fenêtre qui permet de l'acheter.
  */
-public class Sprint12026 {
+public class Main {
 
     /**
      * Lance l'application.

@@ -1,4 +1,4 @@
-package data;
+package frenchchic.model;
 
 import java.util.UUID;
 import java.util.ArrayList;

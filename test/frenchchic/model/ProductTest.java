@@ -1,5 +1,6 @@
-package data;
+package frenchchic.model;
 
+import frenchchic.model.Product;
 import java.util.UUID;
 import org.junit.Before;
 import org.junit.Test;

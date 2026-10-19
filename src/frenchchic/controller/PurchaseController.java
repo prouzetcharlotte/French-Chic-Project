@@ -1,6 +1,7 @@
-package frenchchic;
+package frenchchic.controller;
 
-import data.Product;
+import frenchchic.view.ProductOfTheDayView;
+import frenchchic.model.Product;
 
 /**
  * Contrôleur de l'achat du produit du jour.
