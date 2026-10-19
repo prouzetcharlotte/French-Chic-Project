@@ -1,5 +1,6 @@
-package frenchchic;
+package frenchchic.view;
 
+import frenchchic.controller.PurchaseController;
 import java.awt.Color;
 import java.awt.Font;
 
@@ -9,7 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-import data.Product;
+import frenchchic.model.Product;
 
 /**
  * Vue de la fenêtre « Produit du jour ».
