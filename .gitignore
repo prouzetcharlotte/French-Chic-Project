@@ -7,3 +7,5 @@
 
 # Aides de la prof (non partagées)
 /aides/
+# Base de données SQLite
+/frenchchic.db
