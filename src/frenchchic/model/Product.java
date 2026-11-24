@@ -1,13 +1,7 @@
-package data;
+package frenchchic.model;
 
 import java.util.UUID;
 import java.util.ArrayList;
-
-/**
- * Article vendu dans la boutique
- * 
- * @author Yseult Canac--Pons
- */
 
 public class Product {
     private static final ArrayList<Product> products = new ArrayList<>();
