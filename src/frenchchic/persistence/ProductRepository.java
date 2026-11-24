@@ -16,11 +16,16 @@ import frenchchic.model.Product;
  */
 public class ProductRepository {
 
+    /** Crée le repository et, au premier lancement, la base et ses produits de départ. */
     public ProductRepository() {
         Database.init();
     }
 
-    /** @return tous les produits de la base, avec leur stock actuel */
+    /**
+     * Relit tous les produits de la base, dans leur ordre d'insertion.
+     *
+     * @return les produits, avec leur stock actuel
+     */
     public List<Product> findAll() {
         List<Product> products = new ArrayList<>();
         try (Connection c = Database.getConnection();
@@ -41,7 +46,12 @@ public class ProductRepository {
         return products;
     }
 
-    /** Enregistre en base le stock actuel du produit. */
+    /**
+     * Enregistre en base le stock actuel du produit (appelé par le contrôleur après
+     * Order.confirm(), pour que le modèle ne dépende pas de la persistance).
+     *
+     * @param product produit dont le stock a changé
+     */
     public void updateStock(Product product) {
         try (Connection c = Database.getConnection();
                 PreparedStatement ps = c.prepareStatement("UPDATE product SET stock = ? WHERE id = ?")) {

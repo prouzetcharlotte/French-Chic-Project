@@ -1,90 +1,117 @@
 package frenchchic.view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.FlowLayout;
+import java.awt.Component;
 import java.awt.Font;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.SwingConstants;
 
 import frenchchic.controller.PurchaseController;
 
 /**
- * Écran panier : produits, quantités, prix unitaires, sous-totaux et montant final.
- * La vue n'utilise que le contrôleur.
+ * Écran panier : produits, prix unitaires, quantités, sous-totaux et total, avec les boutons
+ * « Continuer mes achats » et « Valider mon panier ». La vue n'utilise que le contrôleur.
  */
 public class CartView {
 
+    /** Contrôleur du cas d'utilisation, seul interlocuteur de la vue. */
     private final PurchaseController controller;
+    /** Fenêtre de cet écran. */
     private JFrame frame;
+    /** Zone de message d'erreur. */
     private JLabel message;
 
+    /**
+     * Crée l'écran, sans l'afficher (l'affichage se fait avec open()).
+     *
+     * @param controller contrôleur du cas d'utilisation, seul interlocuteur de la vue
+     */
     public CartView(PurchaseController controller) {
         this.controller = controller;
     }
 
+    /** Construit et affiche la fenêtre du panier. */
     public void open() {
-        frame = new JFrame("French Chic - Mon panier");
-        frame.setSize(650, 500);
-        frame.setLocationRelativeTo(null);
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame = SwingTheme.createFrame("French Chic - Panier", 900, 680);
 
         JPanel root = new JPanel(new BorderLayout(0, 10));
-        root.setBackground(Color.WHITE);
-        root.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
+        root.setBackground(SwingTheme.BACKGROUND);
+        root.setBorder(BorderFactory.createEmptyBorder(15, 50, 25, 50));
         frame.setContentPane(root);
+        root.add(SwingTheme.createBrandHeader(), BorderLayout.NORTH);
 
-        JLabel title = new JLabel("Mon panier");
-        title.setFont(new Font("", Font.PLAIN, 30));
-        title.setForeground(Color.PINK);
-        root.add(title, BorderLayout.NORTH);
+        JPanel card = SwingTheme.createCard();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(SwingTheme.createSectionTitle("Mon panier"));
+        card.add(Box.createVerticalStrut(10));
 
-        // Tableau des lignes du panier
-        DefaultTableModel model = new DefaultTableModel(
-                new String[] {"Produit", "Quantité", "Prix unitaire", "Sous-total"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        // Tableau : produit / prix unitaire / quantité / sous-total
+        JPanel table = SwingTheme.createTable();
+        int row = 0;
+        SwingTheme.addTableRow(table, row++,
+                SwingTheme.headerCell("Produit", SwingConstants.LEFT),
+                SwingTheme.headerCell("Prix unitaire", SwingConstants.RIGHT),
+                SwingTheme.headerCell("Quantité", SwingConstants.RIGHT),
+                SwingTheme.headerCell("Sous-total", SwingConstants.RIGHT));
+        SwingTheme.addTableLine(table, row++, 4, SwingTheme.ACCENT, 1);
+
+        // Chaque ligne du contrôleur vaut {libellé, quantité, prix unitaire, sous-total}
         List<String[]> lines = controller.getCartLines();
         for (String[] line : lines) {
-            model.addRow(line);
+            SwingTheme.addTableRow(table, row++,
+                    SwingTheme.cell(line[0], SwingConstants.LEFT),
+                    SwingTheme.cell(line[2], SwingConstants.RIGHT),
+                    SwingTheme.cell(line[1], SwingConstants.RIGHT),
+                    SwingTheme.cell(line[3], SwingConstants.RIGHT));
+            SwingTheme.addTableLine(table, row++, 4, SwingTheme.LIGHT_BORDER, 1);
         }
-        root.add(new JScrollPane(new JTable(model)), BorderLayout.CENTER);
 
-        // Bas : total, message, boutons
-        JPanel bottom = new JPanel();
-        bottom.setLayout(new javax.swing.BoxLayout(bottom, javax.swing.BoxLayout.Y_AXIS));
-        bottom.setBackground(Color.WHITE);
+        // Ligne du total
+        JLabel totalLabel = SwingTheme.cell("Total", SwingConstants.RIGHT);
+        totalLabel.setFont(SwingTheme.font(Font.BOLD, 19));
+        JLabel totalValue = SwingTheme.cell(SwingTheme.price(controller.getCartTotal()),
+                SwingConstants.RIGHT);
+        totalValue.setFont(SwingTheme.font(Font.BOLD, 21));
+        totalValue.setForeground(SwingTheme.ACCENT_DARK);
+        SwingTheme.addTableRow(table, row++, new JLabel(), new JLabel(), totalLabel, totalValue);
 
-        JLabel total = new JLabel("Total : " + Screens.price(controller.getCartTotal()));
-        total.setFont(total.getFont().deriveFont(Font.BOLD, 14f));
-        message = new JLabel(" ");
-        message.setForeground(Color.RED);
+        table.setAlignmentX(Component.CENTER_ALIGNMENT);
+        card.add(table);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        buttons.setBackground(Color.WHITE);
-        JButton continueShopping = new JButton("Continuer mes achats");
-        JButton validate = new JButton("Valider mon panier");
-        buttons.add(continueShopping);
-        buttons.add(validate);
+        // Zone de message d'erreur
+        message = SwingTheme.createMessageLabel();
+        card.add(Box.createVerticalStrut(10));
+        card.add(message);
+        card.add(Box.createVerticalStrut(15));
 
-        bottom.add(total);
-        bottom.add(message);
-        bottom.add(buttons);
-        root.add(bottom, BorderLayout.SOUTH);
+        // Boutons
+        JButton continueShopping = SwingTheme.createSecondaryButton("← Continuer mes achats");
+        JButton validate = SwingTheme.createPrimaryButton("Valider mon panier");
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.setOpaque(false);
+        buttons.add(continueShopping, BorderLayout.WEST);
+        buttons.add(validate, BorderLayout.EAST);
+        buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
+        card.add(buttons);
+
+        JPanel cardWrapper = new JPanel(new BorderLayout());
+        cardWrapper.setOpaque(false);
+        cardWrapper.add(card, BorderLayout.NORTH);
+        root.add(cardWrapper, BorderLayout.CENTER);
 
         continueShopping.addActionListener(e -> {
             controller.showHome();
-            goToCurrentScreen();
+            if (PurchaseController.HOME.equals(controller.getCurrentScreen())) {
+                frame.dispose();
+                new HomeView(controller).open();
+            }
         });
         validate.addActionListener(e -> {
             String error = controller.validateCart();
@@ -92,14 +119,12 @@ public class CartView {
                 message.setText(error);
                 return;
             }
-            goToCurrentScreen();
+            if (PurchaseController.DELIVERY.equals(controller.getCurrentScreen())) {
+                frame.dispose();
+                new DeliveryInfoView(controller).open();
+            }
         });
 
         frame.setVisible(true);
-    }
-
-    private void goToCurrentScreen() {
-        frame.dispose();
-        Screens.openCurrent(controller);
     }
 }

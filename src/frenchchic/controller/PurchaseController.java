@@ -22,19 +22,32 @@ import frenchchic.persistence.ProductRepository;
  */
 public class PurchaseController {
 
-    /** Valeurs possibles de currentScreen. */
+    /** Valeur de currentScreen : écran d'accueil. */
     public static final String HOME = "HOME";
+    /** Valeur de currentScreen : écran panier. */
     public static final String CART = "CART";
+    /** Valeur de currentScreen : écran « Informations de livraison ». */
     public static final String DELIVERY = "DELIVERY";
+    /** Valeur de currentScreen : écran de confirmation. */
     public static final String CONFIRMATION = "CONFIRMATION";
 
+    /** Accès aux produits en base. */
     private final ProductRepository productRepository = new ProductRepository();
+    /** Accès aux commandes en base. */
     private final OrderRepository orderRepository = new OrderRepository();
 
+    /** Panier de la session, gardé en mémoire uniquement. */
     private final Cart cart = new Cart();
+    /** Produits du catalogue, chargés depuis la base au premier affichage de l'accueil. */
     private List<Product> products = new ArrayList<>();
+    /** Dernière commande enregistrée, affichée par l'écran de confirmation. */
     private Order lastOrder;
+    /** Écran à afficher : HOME, CART, DELIVERY ou CONFIRMATION (consulté par la vue). */
     private String currentScreen = HOME;
+
+    /** Crée le contrôleur ; au premier lancement, la base et ses produits de départ sont créés. */
+    public PurchaseController() {
+    }
 
     // ----- Écran d'accueil -----
 
@@ -49,20 +62,41 @@ public class PurchaseController {
         currentScreen = HOME;
     }
 
-    /** @return les produits du catalogue, sous forme de références opaques pour la vue */
+    /**
+     * Renvoie les produits du catalogue, sous forme de références opaques pour la vue.
+     *
+     * @return les produits du catalogue, sous forme de références opaques pour la vue
+     */
     public List<Object> getProducts() {
         return new ArrayList<Object>(products);
     }
 
+    /**
+     * Renvoie le libellé du produit.
+     *
+     * @param product produit, sous forme de référence opaque obtenue par getProducts()
+     * @return le libellé du produit
+     */
     public String getProductLabel(Object product) {
         return asProduct(product).getName();
     }
 
+    /**
+     * Renvoie le prix unitaire du produit, en euros.
+     *
+     * @param product produit, sous forme de référence opaque obtenue par getProducts()
+     * @return le prix unitaire du produit, en euros
+     */
     public double getProductPrice(Object product) {
         return asProduct(product).getPrice();
     }
 
-    /** @return quantité encore disponible : stock moins quantité déjà dans le panier */
+    /**
+     * Renvoie la quantité encore disponible : stock moins quantité déjà dans le panier.
+     *
+     * @param product produit, sous forme de référence opaque obtenue par getProducts()
+     * @return la quantité encore disponible : stock moins quantité déjà dans le panier
+     */
     public int getAvailableQuantity(Object product) {
         return cart.getAvailableQuantity(asProduct(product));
     }
@@ -86,26 +120,31 @@ public class PurchaseController {
         if (quantity <= 0) {
             return "La quantité doit être supérieure à zéro";
         }
-        if (cart.getAvailableQuantity(p) == 0) {
-            return "Produit en rupture de stock";
-        }
         if (!cart.addProduct(p, quantity)) {
             return "Stock insuffisant (reste : " + cart.getAvailableQuantity(p) + ")";
         }
         return null;
     }
 
+    /**
+     * Renvoie le nombre total d'articles dans le panier, affiché sur le bouton « Mon panier ».
+     *
+     * @return le nombre total d'articles dans le panier, affiché sur le bouton « Mon panier »
+     */
     public int getCartItemCount() {
         return cart.getItemCount();
     }
 
     // ----- Écran panier -----
 
+    /** Demande l'affichage de l'écran panier (currentScreen passe à CART). */
     public void showCart() {
         currentScreen = CART;
     }
 
     /**
+     * Renvoie une ligne par produit du panier : {libellé, quantité, prix unitaire, sous-total}.
+     *
      * @return une ligne par produit du panier : {libellé, quantité, prix unitaire, sous-total}
      */
     public List<String[]> getCartLines() {
@@ -121,6 +160,11 @@ public class PurchaseController {
         return rows;
     }
 
+    /**
+     * Renvoie le montant total du panier, en euros.
+     *
+     * @return le montant total du panier, en euros
+     */
     public double getCartTotal() {
         return cart.getTotal();
     }
@@ -144,6 +188,11 @@ public class PurchaseController {
      * Valide la commande : enregistre l'acheteur et la commande avec un numéro de transaction
      * unique, décrémente le stock de chaque produit (en mémoire puis en base) et vide le panier.
      *
+     * @param lastName  nom saisi par l'acheteur
+     * @param firstName prénom saisi par l'acheteur
+     * @param phone     numéro de téléphone saisi par l'acheteur
+     * @param email     adresse mail saisie par l'acheteur
+     * @param address   adresse de livraison saisie par l'acheteur
      * @return null si la commande est enregistrée, sinon le message d'erreur à afficher
      *         (l'écran reste « informations de livraison »)
      */
@@ -176,11 +225,18 @@ public class PurchaseController {
 
     // ----- Écran de confirmation -----
 
+    /**
+     * Renvoie le numéro de transaction de la dernière commande enregistrée.
+     *
+     * @return le numéro de transaction de la dernière commande enregistrée
+     */
     public String getTransactionNumber() {
         return lastOrder.getTransactionNumber();
     }
 
     /**
+     * Renvoie une ligne par produit commandé : {libellé, quantité, prix unitaire, sous-total}.
+     *
      * @return une ligne par produit commandé : {libellé, quantité, prix unitaire, sous-total}
      */
     public List<String[]> getOrderLines() {
@@ -196,36 +252,83 @@ public class PurchaseController {
         return rows;
     }
 
+    /**
+     * Renvoie le montant total de la dernière commande, à payer à la livraison, en euros.
+     *
+     * @return le montant total de la dernière commande, à payer à la livraison, en euros
+     */
     public double getOrderTotal() {
         return lastOrder.getTotal();
     }
 
+    /**
+     * Renvoie le prénom et le nom de l'acheteur de la dernière commande, ex. « Marie Dupont ».
+     *
+     * @return le prénom et le nom de l'acheteur de la dernière commande, ex. « Marie Dupont »
+     */
+    public String getCustomerName() {
+        return lastOrder.getFirstName() + " " + lastOrder.getLastName();
+    }
+
+    /**
+     * Renvoie l'adresse de livraison de la dernière commande.
+     *
+     * @return l'adresse de livraison de la dernière commande
+     */
     public String getDeliveryAddress() {
         return lastOrder.getDeliveryAddress();
     }
 
     // ----- Navigation -----
 
-    /** @return l'écran à afficher : HOME, CART, DELIVERY ou CONFIRMATION */
+    /**
+     * Renvoie l'écran à afficher : HOME, CART, DELIVERY ou CONFIRMATION.
+     *
+     * @return l'écran à afficher : HOME, CART, DELIVERY ou CONFIRMATION
+     */
     public String getCurrentScreen() {
         return currentScreen;
     }
 
     // ----- Méthodes privées -----
 
+    /**
+     * Renvoie le même objet, vu comme un Product.
+     *
+     * @param product référence opaque reçue de la vue
+     * @return le même objet, vu comme un Product
+     */
     private static Product asProduct(Object product) {
         return (Product) product;
     }
 
+    /**
+     * Renvoie true si le texte est absent ou ne contient que des espaces.
+     *
+     * @param text texte saisi
+     * @return true si le texte est absent ou ne contient que des espaces
+     */
     private static boolean isBlank(String text) {
         return text == null || text.isBlank();
     }
 
+    /**
+     * Renvoie le montant au format français, ex. « 29,99 € ».
+     *
+     * @param price montant en euros
+     * @return le montant au format français, ex. « 29,99 € »
+     */
     private static String formatPrice(double price) {
         return String.format(Locale.FRANCE, "%.2f €", price);
     }
 
-    /** Message « Stock insuffisant (reste : n) » pour la première ligne dont le stock est trop bas. */
+    /**
+     * Renvoie le message « Stock insuffisant (reste : n) » pour la première ligne dont le stock est trop bas.
+     *
+     * @param order commande dont la confirmation a échoué
+     * @return le message « Stock insuffisant (reste : n) » pour la première ligne dont le
+     *         stock est trop bas
+     */
     private static String stockErrorMessage(Order order) {
         for (OrderLine line : order.getLines()) {
             if (line.getQuantity() > line.getProduct().getStock()) {
