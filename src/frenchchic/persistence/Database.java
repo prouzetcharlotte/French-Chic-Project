@@ -16,14 +16,26 @@ import java.util.UUID;
  */
 final class Database {
 
+    /** Adresse JDBC de la base : fichier frenchchic.db dans le dossier de lancement. */
     private static final String URL = "jdbc:sqlite:frenchchic.db";
 
+    /** Classe utilitaire : aucune instance n'est créée. */
     private Database() {
     }
 
-    /** Ouvre une connexion vers la base. */
+    /**
+     * Ouvre une connexion vers la base et active la vérification des clés étrangères
+     * (SQLite ne les vérifie pas par défaut : il faut l'activer à chaque connexion).
+     *
+     * @return une connexion ouverte, à fermer par l'appelant
+     * @throws SQLException si la base ne peut pas être ouverte
+     */
     static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL);
+        Connection connection = DriverManager.getConnection(URL);
+        try (Statement st = connection.createStatement()) {
+            st.execute("PRAGMA foreign_keys = ON");
+        }
+        return connection;
     }
 
     /**
@@ -64,6 +76,16 @@ final class Database {
         }
     }
 
+    /**
+     * Insère un produit de départ dans la table product, avec un nouvel identifiant.
+     *
+     * @param c           connexion ouverte
+     * @param name        libellé du produit
+     * @param description description du produit
+     * @param price       prix unitaire, en euros
+     * @param stock       quantité en stock
+     * @throws SQLException si l'insertion échoue
+     */
     private static void insertProduct(Connection c, String name, String description,
             double price, int stock) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
