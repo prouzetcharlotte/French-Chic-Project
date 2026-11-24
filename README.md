@@ -115,3 +115,4 @@ Courts, à l'impératif, décrivant ce que fait le commit. Exemple : `Ajoute la 
 | Safia Zaari | Développeuse |
 | Elsa Catteau | Développeuse |
 | Yseult Canac--Pons | Développeuse |
+| Charlotte Prouzet | Développeuse |
