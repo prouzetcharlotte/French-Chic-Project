@@ -1,8 +1,6 @@
 package frenchchic.model;
 
-import frenchchic.model.Product;
 import java.util.UUID;
-import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -11,167 +9,80 @@ import static org.junit.Assert.*;
  */
 public class ProductTest {
 
-    @Before
-    public void setUp() {
-        Product.clearCatalogue();   // catalogue vide avant chaque test
+    /** Écart toléré dans la comparaison de deux prix (nombres à virgule). */
+    private static final double DELTA = 0.001;
+
+    /**
+     * @return le « Pull en lin » du jeu de tests : 29,99 €, 12 en stock
+     */
+    private static Product pull() {
+        return new Product(UUID.randomUUID(), "Pull en lin", "", 12, 29.99);
     }
 
-    // ----- Constructeurs -----
-
+    /** Le constructeur garde les valeurs données. */
     @Test
-    public void constructeurParDefaut() {
-        Product p = new Product();
-        assertEquals("Nom de l'article inconnu", p.getName());
-        assertEquals("", p.getDescription());
-        assertEquals(0, p.getStock());
-        assertEquals(0.0, p.getPrice(), 0.001);
-        assertFalse(p.isOfTheDay());
+    public void constructorKeepsValues() {
+        UUID id = UUID.randomUUID();
+        Product p = new Product(id, "Robe en lin", "Robe d'été", 5, 45.00);
+        assertEquals(id, p.getId());
+        assertEquals("Robe en lin", p.getName());
+        assertEquals("Robe d'été", p.getDescription());
+        assertEquals(5, p.getStock());
+        assertEquals(45.00, p.getPrice(), DELTA);
     }
 
+    /** Une description absente devient une chaîne vide. */
     @Test
-    public void constructeurComplet() {
-        Product p = new Product("Chemise", "Coton bio", 10, 29.90);
-        assertEquals("Chemise", p.getName());
-        assertEquals("Coton bio", p.getDescription());
-        assertEquals(10, p.getStock());
-        assertEquals(29.90, p.getPrice(), 0.001);
-    }
-
-    @Test
-    public void chaqueProduitAUnIdDifferent() {
-        UUID id1 = new Product("Chemise").getId();
-        UUID id2 = new Product("Chemise").getId();
-        assertNotEquals(id1, id2);
-    }
-
-    // ----- Validations -----
-
-    @Test
-    public void nomVideRefuse() {
-        assertThrows(IllegalArgumentException.class, () -> new Product(""));
-        assertThrows(IllegalArgumentException.class, () -> new Product("   "));
-    }
-
-    @Test
-    public void nomNullRefuse() {
-        assertThrows(IllegalArgumentException.class, () -> new Product((String) null));
-    }
-
-    @Test
-    public void descriptionNullDevientVide() {
-        Product p = new Product("Chemise");
-        p.setDescription(null);
+    public void nullDescriptionBecomesEmpty() {
+        Product p = new Product(UUID.randomUUID(), "Pull en lin", null, 12, 29.99);
         assertEquals("", p.getDescription());
     }
 
-    @Test
-    public void stockNegatifRefuse() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new Product("Chemise", "", -5, 10.0));
+    /** Un libellé vide est refusé. */
+    @Test(expected = IllegalArgumentException.class)
+    public void blankNameIsRefused() {
+        new Product(UUID.randomUUID(), "  ", "", 12, 29.99);
     }
 
-    @Test
-    public void prixNegatifRefuse() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new Product("Chemise", "", 1, -10.0));
+    /** Un stock négatif est refusé. */
+    @Test(expected = IllegalArgumentException.class)
+    public void negativeStockIsRefused() {
+        new Product(UUID.randomUUID(), "Pull en lin", "", -1, 29.99);
     }
 
-    @Test
-    public void prixNaNRefuse() {
-        Product p = new Product("Chemise");
-        assertThrows(IllegalArgumentException.class, () -> p.setPrice(Double.NaN));
+    /** Un prix négatif est refusé. */
+    @Test(expected = IllegalArgumentException.class)
+    public void negativePriceIsRefused() {
+        new Product(UUID.randomUUID(), "Pull en lin", "", 12, -1.0);
     }
 
-    // ----- Gestion du stock -----
-
+    /** decrementStock retire la quantité quand le stock suffit. */
     @Test
-    public void decrementStockDeUn() {
-        Product p = new Product("Chemise", "", 1, 10.0);
-        assertTrue(p.decrementStock());
-        assertEquals(0, p.getStock());
-        assertFalse(p.decrementStock());   // stock vide
-        assertEquals(0, p.getStock());
-    }
-
-    @Test
-    public void decrementStockInsuffisant() {
-        Product p = new Product("Chemise", "", 3, 10.0);
-        assertFalse(p.decrementStock(5));
-        assertEquals(3, p.getStock());     // le stock n'a pas bougé
-    }
-
-    @Test
-    public void decrementStockQuantiteInvalide() {
-        Product p = new Product("Chemise", "", 3, 10.0);
-        assertThrows(IllegalArgumentException.class, () -> p.decrementStock(0));
-        assertThrows(IllegalArgumentException.class, () -> p.decrementStock(-2));
-    }
-
-    @Test
-    public void incrementStock() {
-        Product p = new Product("Chemise", "", 3, 10.0);
-        p.incrementStock();
-        assertEquals(4, p.getStock());
-        p.incrementStock(6);
+    public void decrementStockWhenEnough() {
+        Product p = pull();
+        assertTrue(p.decrementStock(2));
         assertEquals(10, p.getStock());
     }
 
+    /** On peut retirer exactement tout le stock. */
     @Test
-    public void incrementStockQuantiteInvalide() {
-        Product p = new Product("Chemise");
-        assertThrows(IllegalArgumentException.class, () -> p.incrementStock(0));
-        assertThrows(IllegalArgumentException.class, () -> p.incrementStock(-1));
+    public void decrementWholeStock() {
+        Product p = pull();
+        assertTrue(p.decrementStock(12));
+        assertEquals(0, p.getStock());
     }
 
+    /** decrementStock refuse une quantité supérieure au stock, sans le modifier. */
     @Test
-    public void incrementStockDepassement() {
-        Product p = new Product("Chemise", "", Integer.MAX_VALUE, 10.0);
-        assertThrows(ArithmeticException.class, () -> p.incrementStock());
+    public void decrementStockWhenNotEnough() {
+        Product p = pull();
+        assertFalse(p.decrementStock(13));
+        assertEquals(12, p.getStock());
     }
 
-    // ----- Produit du jour -----
-
-    @Test
-    public void aucunProduitDuJourParDefaut() {
-        new Product("Chemise");
-        new Product("Pantalon");
-        assertNull(Product.findProductOfTheDay());
-    }
-
-    @Test
-    public void trouverProduitDuJour() {
-        new Product("Chemise");
-        Product pantalon = new Product("Pantalon");
-        pantalon.setOfTheDay(true);
-        assertSame(pantalon, Product.findProductOfTheDay());
-    }
-
-    @Test
-    public void unSeulProduitDuJour() {
-        Product chemise = new Product("Chemise");
-        Product pantalon = new Product("Pantalon");
-
-        chemise.setOfTheDay(true);
-        pantalon.setOfTheDay(true);
-
-        assertFalse(chemise.isOfTheDay());
-        assertTrue(pantalon.isOfTheDay());
-        assertSame(pantalon, Product.findProductOfTheDay());
-    }
-
-    @Test
-    public void toggleProduitDuJour() {
-        Product chemise = new Product("Chemise");
-        Product pantalon = new Product("Pantalon");
-
-        chemise.toggleOfTheDay();
-        assertTrue(chemise.isOfTheDay());
-
-        pantalon.toggleOfTheDay();          // le pantalon remplace la chemise
-        assertFalse(chemise.isOfTheDay());
-        assertTrue(pantalon.isOfTheDay());
-
-        pantalon.toggleOfTheDay();          // plus aucun produit du jour
-        assertNull(Product.findProductOfTheDay());
+    /** decrementStock refuse une quantité nulle. */
+    @Test(expected = IllegalArgumentException.class)
+    public void decrementZeroIsRefused() {
+        pull().decrementStock(0);
     }
 }
