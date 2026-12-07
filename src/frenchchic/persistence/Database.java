@@ -1,101 +1,77 @@
 package frenchchic.persistence;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.UUID;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
+
+import frenchchic.model.Product;
+
 /**
- * Accès à la base de données (SQLite embarquée, stockée dans le fichier frenchchic.db).
- * Seul le package persistence utilise JDBC.
+ * Accès à la base de données (SQLite embarquée, fichier frenchchic.db) par JPA.
+ * Seul le package persistence utilise JPA.
  *
- * Pour passer à H2, il suffit de changer URL (ex. "jdbc:h2:./frenchchic") et d'ajouter le jar H2.
+ * Sprint 3 : les requêtes JDBC écrites à la main sont remplacées par JPA (Hibernate).
+ * Les tables sont créées par Hibernate à partir des entités (voir META-INF/persistence.xml).
  */
 final class Database {
 
-    /** Adresse JDBC de la base : fichier frenchchic.db dans le dossier de lancement. */
-    private static final String URL = "jdbc:sqlite:frenchchic.db";
+    /** Nom de l'unité de persistance déclarée dans META-INF/persistence.xml. */
+    private static final String PERSISTENCE_UNIT = "frenchchicPU";
+
+    /** Fabrique d'EntityManager, créée une seule fois (coûteuse à créer). */
+    private static EntityManagerFactory factory;
 
     /** Classe utilitaire : aucune instance n'est créée. */
     private Database() {
     }
 
     /**
-     * Ouvre une connexion vers la base et active la vérification des clés étrangères
-     * (SQLite ne les vérifie pas par défaut : il faut l'activer à chaque connexion).
+     * Ouvre un EntityManager sur la base. La fabrique est créée au premier appel et
+     * fermée automatiquement à l'arrêt de l'application.
      *
-     * @return une connexion ouverte, à fermer par l'appelant
-     * @throws SQLException si la base ne peut pas être ouverte
+     * @return un EntityManager ouvert, à fermer par l'appelant
      */
-    static Connection getConnection() throws SQLException {
-        Connection connection = DriverManager.getConnection(URL);
-        try (Statement st = connection.createStatement()) {
-            st.execute("PRAGMA foreign_keys = ON");
+    static synchronized EntityManager createEntityManager() {
+        if (factory == null) {
+            factory = Persistence.createEntityManagerFactory(PERSISTENCE_UNIT);
+            Runtime.getRuntime().addShutdownHook(new Thread(Database::close));
         }
-        return connection;
+        return factory.createEntityManager();
+    }
+
+    /** Ferme la fabrique d'EntityManager (appelé à l'arrêt de l'application). */
+    static synchronized void close() {
+        if (factory != null && factory.isOpen()) {
+            factory.close();
+        }
     }
 
     /**
-     * Crée les trois tables si elles n'existent pas, et insère les produits de départ
-     * uniquement si la table product est vide. Peut être appelée plusieurs fois.
+     * Insère les produits de départ uniquement si la table product est vide.
+     * Peut être appelée plusieurs fois.
      */
     static void init() {
-        try (Connection c = getConnection(); Statement st = c.createStatement()) {
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS product ("
-                    + "id TEXT PRIMARY KEY, "
-                    + "name TEXT NOT NULL, "
-                    + "description TEXT NOT NULL, "
-                    + "price REAL NOT NULL, "
-                    + "stock INTEGER NOT NULL)");
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS customer_order ("
-                    + "transaction_number TEXT PRIMARY KEY, "
-                    + "last_name TEXT NOT NULL, "
-                    + "first_name TEXT NOT NULL, "
-                    + "phone TEXT NOT NULL, "
-                    + "email TEXT NOT NULL, "
-                    + "delivery_address TEXT NOT NULL)");
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS order_line ("
-                    + "transaction_number TEXT NOT NULL REFERENCES customer_order(transaction_number), "
-                    + "product_id TEXT NOT NULL REFERENCES product(id), "
-                    + "quantity INTEGER NOT NULL, "
-                    + "unit_price REAL NOT NULL, "
-                    + "PRIMARY KEY (transaction_number, product_id))");
-
-            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM product")) {
-                if (rs.next() && rs.getInt(1) == 0) {
-                    insertProduct(c, "Pull en lin", "Pull léger et confortable", 29.99, 12);
-                    insertProduct(c, "Robe en lin", "", 45.00, 5);
-                    insertProduct(c, "Écharpe en laine", "", 15.00, 0);
-                }
+        EntityManager em = createEntityManager();
+        try {
+            long count = em.createQuery("SELECT COUNT(p) FROM Product p", Long.class)
+                    .getSingleResult();
+            if (count == 0) {
+                em.getTransaction().begin();
+                em.persist(new Product(UUID.randomUUID(), "Pull en lin",
+                        "Pull léger et confortable", 12, 29.99));
+                em.persist(new Product(UUID.randomUUID(), "Robe en lin", "", 5, 45.00));
+                em.persist(new Product(UUID.randomUUID(), "Écharpe en laine", "", 0, 15.00));
+                em.getTransaction().commit();
             }
-        } catch (SQLException e) {
+        } catch (RuntimeException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
             throw new IllegalStateException("Initialisation de la base impossible", e);
-        }
-    }
-
-    /**
-     * Insère un produit de départ dans la table product, avec un nouvel identifiant.
-     *
-     * @param c           connexion ouverte
-     * @param name        libellé du produit
-     * @param description description du produit
-     * @param price       prix unitaire, en euros
-     * @param stock       quantité en stock
-     * @throws SQLException si l'insertion échoue
-     */
-    private static void insertProduct(Connection c, String name, String description,
-            double price, int stock) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO product (id, name, description, price, stock) VALUES (?, ?, ?, ?, ?)")) {
-            ps.setString(1, UUID.randomUUID().toString());
-            ps.setString(2, name);
-            ps.setString(3, description);
-            ps.setDouble(4, price);
-            ps.setInt(5, stock);
-            ps.executeUpdate();
+        } finally {
+            em.close();
         }
     }
 }

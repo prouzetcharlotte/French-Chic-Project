@@ -207,13 +207,11 @@ public class PurchaseController {
         Order order = new Order(transactionNumber, lastName.trim(), firstName.trim(),
                 phone.trim(), email.trim(), address.trim(), cart);
 
-        // Le modèle ne connaît pas la persistance : le stock est décrémenté par Order.confirm(),
-        // puis enregistré en base ici, par le contrôleur.
+        // Le modèle ne connaît pas la persistance : Order.confirm() décrémente les stocks en
+        // mémoire, puis saveOrder() enregistre les stocks, la commande et ses lignes en une
+        // seule transaction JPA (sprint 3 : updateStock() est supprimée).
         if (!order.confirm()) {
             return stockErrorMessage(order);
-        }
-        for (OrderLine line : order.getLines()) {
-            productRepository.updateStock(line.getProduct());
         }
         orderRepository.saveOrder(order);
 
