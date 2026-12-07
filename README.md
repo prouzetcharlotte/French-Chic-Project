@@ -13,7 +13,7 @@ Cas d'utilisation : « Passer commande en ligne ».
 
 - Java
 - Java Swing
-- SQLite (accès via JDBC)
+- SQLite, accès via JPA (Hibernate 7.1, dialecte 'hibernate-community-dialects')
 - NetBeans
 
 Au sprint 2, l'application tourne en local sur un seul PC. Les données (produits, stocks, commandes, coordonnées des acheteurs, numéros de transaction) sont enregistrées dans une base SQLite, stockée dans un fichier `frenchchic.db`. Le panier reste en mémoire le temps de la session.
@@ -24,8 +24,9 @@ Il faut un JDK Java 11 ou plus récent et NetBeans.
 
 1. Cloner le dépôt et se placer sur la branche voulue.
 2. Ouvrir le projet dans NetBeans.
-3. Le driver SQLite (`lib/sqlite-jdbc-3.47.1.0.jar`) est fourni dans le dépôt et déjà déclaré dans le projet : rien à installer.
-4. Lancer l'application : clic droit sur `src/frenchchic/Main.java` > **Run File** (ou Run Project).
+3. Les bibliothèques sont fournies dans `lib/` et déjà déclarées dans le projet : driver SQLite (`sqlite-jdbc`), JPA (`jakarta.persistence-api`) et Hibernate avec ses dépendances. Rien à installer.
+4. **Sprint 3 :** si un ancien fichier `frenchchic.db` (créé avant le passage à JPA) existe, supprimez-le avant le premier lancement. Hibernate recrée la base et les produits de départ automatiquement.
+5. Lancer l'application : clic droit sur `src/frenchchic/Main.java` > **Run File** (ou Run Project).
 
 L'écran d'accueil s'ouvre avec la liste des produits.
 

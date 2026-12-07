@@ -3,26 +3,53 @@ package frenchchic.model;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+
 /**
  * Commande passée par un acheteur invité, payée à la livraison (couche Model).
  * Correspond à la table customer_order ; ses lignes correspondent à la table order_line.
+ *
+ * Sprint 3 : Order est une entité JPA. Son nom JPQL est « CustomerOrder », car « Order »
+ * est un mot réservé du langage de requêtes (ORDER BY).
  */
+@Entity(name = "CustomerOrder")
+@Table(name = "customer_order")
 public class Order {
 
     /** Numéro de transaction unique, clé primaire de la table customer_order. */
-    private final String transactionNumber;
+    @Id
+    @Column(name = "transaction_number", length = 20)
+    private String transactionNumber;
     /** Nom de l'acheteur. */
-    private final String lastName;
+    @Column(name = "last_name", nullable = false)
+    private String lastName;
     /** Prénom de l'acheteur. */
-    private final String firstName;
+    @Column(name = "first_name", nullable = false)
+    private String firstName;
     /** Numéro de téléphone de l'acheteur. */
-    private final String phoneNumber;
+    @Column(name = "phone", nullable = false)
+    private String phoneNumber;
     /** Adresse mail de l'acheteur. */
-    private final String email;
+    @Column(name = "email", nullable = false)
+    private String email;
     /** Adresse de livraison. */
-    private final String deliveryAddress;
-    /** Lignes de la commande : une par produit (composition Order ◆— OrderLine). */
-    private final List<OrderLine> lines = new ArrayList<>();
+    @Column(name = "delivery_address", nullable = false)
+    private String deliveryAddress;
+    /**
+     * Lignes de la commande : une par produit (composition Order ◆— OrderLine).
+     * Enregistrées automatiquement avec la commande (cascade).
+     */
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    private List<OrderLine> lines = new ArrayList<>();
+
+    /** Constructeur sans paramètre exigé par JPA. */
+    protected Order() {
+    }
 
     /**
      * Crée une commande à partir du contenu du panier. Le panier et les stocks ne sont pas
@@ -45,7 +72,7 @@ public class Order {
         this.email = email;
         this.deliveryAddress = deliveryAddress;
         for (CartLine line : cart.getLines()) {
-            lines.add(new OrderLine(line.getProduct(), line.getQuantity(),
+            lines.add(new OrderLine(this, line.getProduct(), line.getQuantity(),
                     line.getProduct().getPrice()));
         }
     }

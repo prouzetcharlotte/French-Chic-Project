@@ -1,17 +1,16 @@
 package frenchchic.persistence;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityTransaction;
 
 import frenchchic.model.Order;
 import frenchchic.model.OrderLine;
 
 /**
- * Enregistre les commandes dans les tables customer_order et order_line.
+ * Enregistre les commandes (tables customer_order et order_line) par JPA.
  */
 public class OrderRepository {
 
@@ -29,63 +28,44 @@ public class OrderRepository {
      */
     public String nextTransactionNumber() {
         String prefix = "TR-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-";
-        try (Connection c = Database.getConnection();
-                PreparedStatement ps = c.prepareStatement(
-                        "SELECT MAX(transaction_number) FROM customer_order "
-                        + "WHERE transaction_number LIKE ?")) {
-            ps.setString(1, prefix + "%");
-            int last = 0;
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getString(1) != null) {
-                    last = Integer.parseInt(rs.getString(1).substring(prefix.length()));
-                }
-            }
+        EntityManager em = Database.createEntityManager();
+        try {
+            String max = em.createQuery(
+                    "SELECT MAX(o.transactionNumber) FROM CustomerOrder o "
+                    + "WHERE o.transactionNumber LIKE :prefix", String.class)
+                    .setParameter("prefix", prefix + "%")
+                    .getSingleResult();
+            int last = (max == null) ? 0 : Integer.parseInt(max.substring(prefix.length()));
             return prefix + String.format("%04d", last + 1);
-        } catch (SQLException e) {
-            throw new IllegalStateException("Génération du numéro de transaction impossible", e);
+        } finally {
+            em.close();
         }
     }
 
     /**
-     * Enregistre la commande, les coordonnées de l'acheteur (table customer_order) et les
-     * lignes de la commande (table order_line), en une seule transaction : soit tout est
-     * enregistré, soit rien.
+     * Enregistre, en une seule transaction JPA, le nouveau stock de chaque produit commandé,
+     * la commande avec les coordonnées de l'acheteur, et ses lignes (enregistrées avec elle
+     * grâce à la cascade) : soit tout est enregistré, soit rien.
      *
-     * @param order commande confirmée à enregistrer
+     * @param order commande confirmée (stocks déjà décrémentés par Order.confirm())
      */
     public void saveOrder(Order order) {
-        try (Connection c = Database.getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO customer_order (transaction_number, last_name, first_name, "
-                        + "phone, email, delivery_address) VALUES (?, ?, ?, ?, ?, ?)")) {
-                    ps.setString(1, order.getTransactionNumber());
-                    ps.setString(2, order.getLastName());
-                    ps.setString(3, order.getFirstName());
-                    ps.setString(4, order.getPhoneNumber());
-                    ps.setString(5, order.getEmail());
-                    ps.setString(6, order.getDeliveryAddress());
-                    ps.executeUpdate();
-                }
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO order_line (transaction_number, product_id, quantity, unit_price) "
-                        + "VALUES (?, ?, ?, ?)")) {
-                    for (OrderLine line : order.getLines()) {
-                        ps.setString(1, order.getTransactionNumber());
-                        ps.setString(2, line.getProduct().getId().toString());
-                        ps.setInt(3, line.getQuantity());
-                        ps.setDouble(4, line.getUnitPrice());
-                        ps.executeUpdate();
-                    }
-                }
-                c.commit();
-            } catch (SQLException e) {
-                c.rollback();
-                throw e;
+        EntityManager em = Database.createEntityManager();
+        EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+            for (OrderLine line : order.getLines()) {
+                em.merge(line.getProduct());
             }
-        } catch (SQLException e) {
+            em.merge(order);
+            tx.commit();
+        } catch (RuntimeException e) {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
             throw new IllegalStateException("Enregistrement de la commande impossible", e);
+        } finally {
+            em.close();
         }
     }
 }

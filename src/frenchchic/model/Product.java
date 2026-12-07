@@ -2,28 +2,52 @@ package frenchchic.model;
 
 import java.util.UUID;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 /**
  * Produit du catalogue (couche Model). Correspond à la table product.
  *
  * Sprint 2 : le produit du jour disparaît (attribut ofTheDay supprimé) et le catalogue
  * n'est plus une liste en mémoire : il est enregistré en base par la couche Persistence
- * (ProductRepository). Le modèle ne dépend pas de la base de données.
+ * (ProductRepository).
+ *
+ * Sprint 3 : Product est une entité JPA. Les annotations décrivent la correspondance
+ * avec la table product ; le modèle n'appelle toujours pas la base de données.
  */
+@Entity
+@Table(name = "product")
 public class Product {
 
-    /** Identifiant unique, clé primaire de la table product. */
-    private final UUID id;
+    /** Identifiant unique, clé primaire de la table product (enregistré sous forme de texte). */
+    @Id
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "id", length = 36)
+    private UUID id;
     /** Libellé du produit. */
-    private final String name;
-    /** Description du produit (non affichée au sprint 2). */
-    private final String description;
+    @Column(name = "name", nullable = false)
+    private String name;
+    /** Description du produit (non affichée). */
+    @Column(name = "description", nullable = false)
+    private String description;
     /** Prix unitaire, en euros. */
-    private final double price;
+    @Column(name = "price", nullable = false)
+    private double price;
     /** Quantité en stock. */
+    @Column(name = "stock", nullable = false)
     private int stock;
 
+    /** Constructeur sans paramètre exigé par JPA pour recréer un produit lu en base. */
+    protected Product() {
+    }
+
     /**
-     * Crée un produit tel qu'il est enregistré en base (utilisé par ProductRepository).
+     * Crée un produit (utilisé à l'initialisation de la base et dans les tests).
      *
      * @param id          identifiant unique du produit
      * @param name        libellé du produit, ni null ni vide
@@ -68,9 +92,9 @@ public class Product {
     }
 
     /**
-     * Renvoie la description du produit, enregistrée en base (non affichée au sprint 2).
+     * Renvoie la description du produit, enregistrée en base (non affichée).
      *
-     * @return la description du produit, enregistrée en base (non affichée au sprint 2)
+     * @return la description du produit, enregistrée en base (non affichée)
      */
     public String getDescription() {
         return description;
