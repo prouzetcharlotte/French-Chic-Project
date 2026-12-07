@@ -4,7 +4,10 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.JdbcTypeCode;
@@ -17,8 +20,9 @@ import org.hibernate.type.SqlTypes;
  * n'est plus une liste en mémoire : il est enregistré en base par la couche Persistence
  * (ProductRepository).
  *
- * Sprint 3 : Product est une entité JPA. Les annotations décrivent la correspondance
- * avec la table product ; le modèle n'appelle toujours pas la base de données.
+ * Sprint 3 : Product est une entité JPA et est associé à une catégorie (Category).
+ * Les annotations décrivent la correspondance avec la table product ; le modèle
+ * n'appelle toujours pas la base de données.
  */
 @Entity
 @Table(name = "product")
@@ -41,6 +45,10 @@ public class Product {
     /** Quantité en stock. */
     @Column(name = "stock", nullable = false)
     private int stock;
+    /** Catégorie du produit (clé étrangère category_id). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
 
     /** Constructeur sans paramètre exigé par JPA pour recréer un produit lu en base. */
     protected Product() {
@@ -116,6 +124,24 @@ public class Product {
      */
     public int getStock() {
         return stock;
+    }
+
+    /**
+     * Renvoie la catégorie associée au produit.
+     *
+     * @return la catégorie du produit, ou null si aucune catégorie n'est associée
+     */
+    public Category getCategory() {
+        return category;
+    }
+
+    /**
+     * Associe une catégorie au produit.
+     *
+     * @param category catégorie à associer au produit
+     */
+    public void setCategory(Category category) {
+        this.category = category;
     }
 
     /**
