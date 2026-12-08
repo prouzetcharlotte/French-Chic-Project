@@ -2,10 +2,14 @@ package frenchchic.controller;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 
 import frenchchic.model.Cart;
 import frenchchic.model.CartLine;
+import frenchchic.model.Category;
 import frenchchic.model.Order;
 import frenchchic.model.OrderLine;
 import frenchchic.model.Product;
@@ -69,6 +73,68 @@ public class PurchaseController {
      */
     public List<Object> getProducts() {
         return new ArrayList<Object>(products);
+    }
+
+    /**
+     * Renvoie les noms des catégories, triés par ordre alphabétique, pour les boutons de
+     * filtre de l'écran d'accueil.
+     *
+     * @return les noms des catégories, triés par ordre alphabétique
+     */
+    public List<String> getCategories() {
+        if (products.isEmpty()) {
+            products = productRepository.findAll();
+        }
+        Set<String> names = new java.util.TreeSet<>();
+        for (Product product : products) {
+            Category category = product.getCategory();
+            if (category != null) {
+                names.add(category.getName());
+            }
+        }
+        return new ArrayList<>(names);
+    }
+
+    /**
+     * Renvoie les produits d'une catégorie dont le libellé contient un mot-clé (recherche
+     * faite en base, par ProductRepository.search()). Les deux critères sont facultatifs et se
+     * cumulent. Les produits renvoyés sont les mêmes objets que ceux de getProducts() : le
+     * panier et les stocks restent donc cohérents, quel que soit le filtre affiché.
+     *
+     * @param category nom d'une catégorie obtenu par getCategories() ; null ou vide : toutes
+     *                 les catégories
+     * @param keyword  mot-clé saisi par le client, sans tenir compte des majuscules ; null ou
+     *                 vide : tous les libellés
+     * @return les produits trouvés, sous forme de références opaques pour la vue, dans l'ordre
+     *         du catalogue (liste vide s'il n'y en a aucun)
+     */
+    public List<Object> filterProducts(String category, String keyword) {
+        if (products.isEmpty()) {
+            products = productRepository.findAll();
+        }
+        Set<UUID> foundIds = new HashSet<>();
+        for (Product found : productRepository.search(category, keyword)) {
+            foundIds.add(found.getId());
+        }
+        List<Object> result = new ArrayList<>();
+        for (Product product : products) {
+            if (foundIds.contains(product.getId())) {
+                result.add(product);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Renvoie le nom de la catégorie du produit.
+     *
+     * @param product produit, sous forme de référence opaque obtenue par getProducts() ou
+     *                filterProducts()
+     * @return le nom de la catégorie du produit, ou une chaîne vide s'il n'en a pas
+     */
+    public String getProductCategory(Object product) {
+        Category category = asProduct(product).getCategory();
+        return (category == null) ? "" : category.getName();
     }
 
     /**
