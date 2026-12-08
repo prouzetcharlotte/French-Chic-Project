@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Persistence;
 
+import frenchchic.model.Category;
 import frenchchic.model.Product;
 
 /**
@@ -49,7 +50,7 @@ final class Database {
     }
 
     /**
-     * Insère les produits de départ uniquement si la table product est vide.
+     * Insère les catégories et les produits de départ uniquement si la table product est vide.
      * Peut être appelée plusieurs fois.
      */
     static void init() {
@@ -59,10 +60,28 @@ final class Database {
                     .getSingleResult();
             if (count == 0) {
                 em.getTransaction().begin();
-                em.persist(new Product(UUID.randomUUID(), "Pull en lin",
-                        "Pull léger et confortable", 12, 29.99));
-                em.persist(new Product(UUID.randomUUID(), "Robe en lin", "", 5, 45.00));
-                em.persist(new Product(UUID.randomUUID(), "Écharpe en laine", "", 0, 15.00));
+
+                Category pulls = new Category("Pulls");
+                Category robes = new Category("Robes");
+                Category accessoires = new Category("Accessoires");
+                em.persist(pulls);
+                em.persist(robes);
+                em.persist(accessoires);
+
+                Product pull = new Product(UUID.randomUUID(), "Pull en lin",
+                        "Pull léger et confortable", 12, 29.99);
+                pull.setCategory(pulls);
+
+                Product robe = new Product(UUID.randomUUID(), "Robe en lin", "", 5, 45.00);
+                robe.setCategory(robes);
+
+                Product echarpe = new Product(UUID.randomUUID(), "Écharpe en laine", "", 0, 15.00);
+                echarpe.setCategory(accessoires);
+
+                em.persist(pull);
+                em.persist(robe);
+                em.persist(echarpe);
+
                 em.getTransaction().commit();
             }
         } catch (RuntimeException e) {
