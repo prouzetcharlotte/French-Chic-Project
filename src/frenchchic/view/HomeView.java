@@ -7,7 +7,9 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -21,25 +23,38 @@ import javax.swing.SwingConstants;
 import frenchchic.controller.PurchaseController;
 
 /**
- * Écran d'accueil : une carte par produit (libellé, prix, quantité disponible), avec sa quantité
- * et un bouton « Ajouter au panier », et le bouton « Mon panier (n) » en haut à droite.
- * Remplace ProductOfTheDayView du sprint 1. La vue n'utilise que le contrôleur.
+ * Écran d'accueil du sprint 3 : affiche les boutons de filtrage par catégorie
+ * (« Tous », « Pulls », « Robes », « Accessoires »), la recherche par mot-clé,
+ * la grille des cartes produits (catégorie, libellé, prix, quantité disponible,
+ * quantité et bouton « Ajouter au panier »), le bouton « Mon panier (n) » et
+ * la zone de messages. La vue n'interagit qu'avec {@link PurchaseController}.
  */
 public class HomeView {
 
+    /** Libellé du bouton permettant d'afficher toutes les catégories. */
+    private static final String ALL_CATEGORIES = "Tous";
+
     /** Contrôleur du cas d'utilisation, seul interlocuteur de la vue. */
     private final PurchaseController controller;
-    /** Fenêtre de cet écran. */
+    /** Fenêtre principale de l'écran d'accueil. */
     private JFrame frame;
     /** Bouton « Mon panier (n) ». */
     private JButton cartButton;
-    /** Zone de message d'erreur. */
+    /** Conteneur de la grille des cartes produits. */
+    private JPanel productsGrid;
+    /** Zone de message d'erreur ou d'information. */
     private JLabel message;
-    /** Mises à jour de l'affichage de la quantité disponible, une par produit. */
+    /** Champ de saisie du mot-clé de recherche. */
+    private JTextField searchField;
+    /** Boutons de catégorie indexés par libellé (« Tous » + catégories du catalogue). */
+    private final Map<String, JButton> categoryButtons = new LinkedHashMap<>();
+    /** Callbacks de rafraîchissement des stocks affichés sur les cartes courantes. */
     private final List<Runnable> stockRefreshers = new ArrayList<>();
+    /** Catégorie sélectionnée (null lorsque « Tous » est actif). */
+    private String selectedCategory = null;
 
     /**
-     * Crée l'écran, sans l'afficher (l'affichage se fait avec open()).
+     * Crée l'écran d'accueil sans l'afficher (l'affichage se fait via {@link #open()}).
      *
      * @param controller contrôleur du cas d'utilisation, seul interlocuteur de la vue
      */
@@ -47,16 +62,52 @@ public class HomeView {
         this.controller = controller;
     }
 
-    /** Construit et affiche la fenêtre d'accueil. */
+    /**
+     * Construit et affiche la fenêtre d'accueil avec les catégories, la recherche et le catalogue.
+     */
     public void open() {
-        frame = SwingTheme.createFrame("French Chic - Accueil", 960, 640);
+        frame = SwingTheme.createFrame("French Chic - Accueil", 980, 720);
 
-        JPanel root = new JPanel(new BorderLayout(0, 10));
+        JPanel root = new JPanel(new BorderLayout(0, 12));
         root.setBackground(SwingTheme.BACKGROUND);
         root.setBorder(BorderFactory.createEmptyBorder(15, 30, 15, 30));
         frame.setContentPane(root);
 
-        // En-tête : marque au centre, bouton « Mon panier » en haut à droite
+        root.add(createTopBar(), BorderLayout.NORTH);
+
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 14));
+        centerPanel.setOpaque(false);
+        centerPanel.add(createFilterBar(), BorderLayout.NORTH);
+
+        productsGrid = new JPanel(new GridLayout(0, 3, 20, 20));
+        productsGrid.setOpaque(false);
+
+        JPanel gridContainer = new JPanel(new BorderLayout());
+        gridContainer.setOpaque(false);
+        gridContainer.add(productsGrid, BorderLayout.NORTH);
+
+        message = SwingTheme.createMessageLabel();
+        message.setVerticalAlignment(SwingConstants.TOP);
+        message.setBorder(BorderFactory.createEmptyBorder(18, 0, 10, 0));
+        gridContainer.add(message, BorderLayout.CENTER);
+
+        centerPanel.add(gridContainer, BorderLayout.CENTER);
+        root.add(centerPanel, BorderLayout.CENTER);
+
+        selectedCategory = null;
+        updateCategoryButtonStyles();
+        refreshProducts(controller.getProducts(), false);
+        refreshCartButton();
+
+        frame.setVisible(true);
+    }
+
+    /**
+     * Construit l'en-tête supérieur avec le logo centré et le bouton « Mon panier (n) » à droite.
+     *
+     * @return panneau supérieur de la fenêtre
+     */
+    private JPanel createTopBar() {
         cartButton = SwingTheme.createSecondaryButton("Mon panier (0)");
         cartButton.addActionListener(e -> {
             controller.showCart();
@@ -65,49 +116,145 @@ public class HomeView {
                 new CartView(controller).open();
             }
         });
+
         JPanel cartBar = new JPanel(new BorderLayout());
         cartBar.setOpaque(false);
         cartBar.add(cartButton, BorderLayout.NORTH);
 
-        // Bloc vide à gauche, de la même largeur que le bouton, pour garder le titre centré
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(Box.createRigidArea(new Dimension(cartButton.getPreferredSize().width, 1)),
                 BorderLayout.WEST);
         top.add(SwingTheme.createBrandHeader(), BorderLayout.CENTER);
         top.add(cartBar, BorderLayout.EAST);
-        root.add(top, BorderLayout.NORTH);
-
-        // Cartes des produits, trois par ligne
-        JPanel grid = new JPanel(new GridLayout(0, 3, 20, 20));
-        grid.setOpaque(false);
-        for (Object product : controller.getProducts()) {
-            grid.add(createProductCard(product));
-        }
-        JPanel gridWrapper = new JPanel(new BorderLayout());
-        gridWrapper.setOpaque(false);
-        gridWrapper.add(grid, BorderLayout.NORTH);
-
-        // Zone de message d'erreur, juste sous les cartes
-        message = SwingTheme.createMessageLabel();
-        message.setVerticalAlignment(SwingConstants.TOP);
-        message.setBorder(BorderFactory.createEmptyBorder(20, 0, 10, 0));
-        gridWrapper.add(message, BorderLayout.CENTER);
-        root.add(gridWrapper, BorderLayout.CENTER);
-
-        refreshCartButton();
-        frame.setVisible(true);
+        return top;
     }
 
     /**
-     * Renvoie la carte du produit : libellé, prix, quantité disponible, quantité et bouton.
+     * Construit la barre de filtrage par catégorie et de recherche par mot-clé.
      *
-     * @param product produit, sous forme de référence opaque fournie par le contrôleur
-     * @return la carte du produit : libellé, prix, quantité disponible, quantité et bouton
+     * @return panneau de filtres et de recherche
+     */
+    private JPanel createFilterBar() {
+        JPanel bar = new JPanel(new BorderLayout(15, 8));
+        bar.setOpaque(false);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(SwingTheme.LIGHT_BORDER, 1),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+        bar.setBackground(SwingTheme.HIGHLIGHT_BACKGROUND);
+
+        JPanel categoriesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        categoriesPanel.setOpaque(false);
+
+        JLabel categoryLabel = new JLabel("Catégorie :");
+        categoryLabel.setFont(SwingTheme.font(Font.PLAIN, 16));
+        categoryLabel.setForeground(SwingTheme.SUBTLE_TEXT);
+        categoriesPanel.add(categoryLabel);
+
+        registerCategoryButton(categoriesPanel, ALL_CATEGORIES, null);
+        for (String categoryName : controller.getCategories()) {
+            registerCategoryButton(categoriesPanel, categoryName, categoryName);
+        }
+
+        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        searchPanel.setOpaque(false);
+
+        searchField = SwingTheme.createTextField("");
+        searchField.setPreferredSize(new Dimension(190, 36));
+        searchField.setToolTipText("Rechercher un produit...");
+
+        JButton searchButton = SwingTheme.createPrimaryButton("Rechercher");
+        searchButton.addActionListener(e -> applyFilters());
+        searchField.addActionListener(e -> applyFilters());
+
+        searchPanel.add(searchField);
+        searchPanel.add(searchButton);
+
+        bar.add(categoriesPanel, BorderLayout.WEST);
+        bar.add(searchPanel, BorderLayout.EAST);
+        return bar;
+    }
+
+    /**
+     * Crée et enregistre un bouton de catégorie dans la barre de filtres.
+     *
+     * @param container     panneau recevant le bouton
+     * @param buttonText    texte affiché sur le bouton
+     * @param categoryValue valeur transmise à {@code filterProducts}, ou {@code null} pour « Tous »
+     */
+    private void registerCategoryButton(JPanel container, String buttonText, String categoryValue) {
+        JButton button = SwingTheme.createSecondaryButton(buttonText);
+        button.addActionListener(e -> {
+            selectedCategory = categoryValue;
+            updateCategoryButtonStyles();
+            applyFilters();
+        });
+        categoryButtons.put(buttonText, button);
+        container.add(button);
+    }
+
+    /**
+     * Met en évidence visuellement le bouton de catégorie actif.
+     */
+    private void updateCategoryButtonStyles() {
+        String activeKey = (selectedCategory == null) ? ALL_CATEGORIES : selectedCategory;
+        for (Map.Entry<String, JButton> entry : categoryButtons.entrySet()) {
+            boolean isSelected = entry.getKey().equals(activeKey);
+            JButton btn = entry.getValue();
+            btn.setBackground(isSelected ? SwingTheme.ACCENT : SwingTheme.CARD_BACKGROUND);
+            btn.setForeground(isSelected ? SwingTheme.CARD_BACKGROUND : SwingTheme.ACCENT);
+        }
+    }
+
+    /**
+     * Applique les filtres courants (catégorie sélectionnée et mot-clé saisi) via le contrôleur.
+     */
+    private void applyFilters() {
+        String keyword = searchField.getText();
+        List<Object> filtered = controller.filterProducts(selectedCategory, keyword);
+        refreshProducts(filtered, true);
+    }
+
+    /**
+     * Met à jour la grille des produits affichés et gère le message en cas d'absence de résultat.
+     *
+     * @param productsToDisplay liste de produits renvoyée par le contrôleur
+     * @param showEmptyMessage  {@code true} pour afficher le message si la liste est vide
+     */
+    private void refreshProducts(List<Object> productsToDisplay, boolean showEmptyMessage) {
+        stockRefreshers.clear();
+        productsGrid.removeAll();
+
+        if (productsToDisplay.isEmpty()) {
+            if (showEmptyMessage) {
+                message.setText("Aucun produit ne correspond à votre recherche");
+            }
+        } else {
+            message.setText(" ");
+            for (Object product : productsToDisplay) {
+                productsGrid.add(createProductCard(product));
+            }
+        }
+
+        productsGrid.revalidate();
+        productsGrid.repaint();
+    }
+
+    /**
+     * Construit la carte d'un produit : catégorie, libellé, prix, disponibilité, quantité et bouton.
+     *
+     * @param product référence opaque du produit fournie par le contrôleur
+     * @return panneau représentant la carte du produit
      */
     private JPanel createProductCard(final Object product) {
         JPanel card = SwingTheme.createCard();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+
+        String categoryName = controller.getProductCategory(product);
+        JLabel categoryLabel = new JLabel(categoryName.toUpperCase());
+        categoryLabel.setFont(SwingTheme.font(Font.BOLD, 12));
+        categoryLabel.setForeground(SwingTheme.SUBTLE_TEXT);
+        categoryLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel name = new JLabel(controller.getProductLabel(product));
         name.setFont(SwingTheme.font(Font.PLAIN, 24));
@@ -125,13 +272,13 @@ public class HomeView {
         final JLabel stock = new JLabel(" ");
         stock.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // Quantité (1 par défaut)
         final JTextField quantity = SwingTheme.createTextField("1");
         quantity.setHorizontalAlignment(JTextField.CENTER);
         quantity.setPreferredSize(new Dimension(60, 34));
         JLabel quantityLabel = new JLabel("Quantité :");
         quantityLabel.setFont(SwingTheme.font(Font.PLAIN, 16));
         quantityLabel.setForeground(SwingTheme.SUBTLE_TEXT);
+
         JPanel quantityRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         quantityRow.setOpaque(false);
         quantityRow.add(quantityLabel);
@@ -142,6 +289,8 @@ public class HomeView {
         final JButton add = SwingTheme.createPrimaryButton("Ajouter au panier");
         add.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+        card.add(categoryLabel);
+        card.add(Box.createVerticalStrut(4));
         card.add(name);
         card.add(Box.createVerticalStrut(8));
         card.add(divider);
@@ -154,10 +303,9 @@ public class HomeView {
         card.add(Box.createVerticalStrut(16));
         card.add(add);
 
-        // Quantité disponible (stock moins panier) et activation du bouton
         final Runnable refresh = () -> {
             int available = controller.getAvailableQuantity(product);
-            if (available == 0) {
+            if (available <= 0) {
                 stock.setText("Rupture de stock");
                 stock.setFont(SwingTheme.font(Font.ITALIC, 16));
                 stock.setForeground(SwingTheme.ERROR);
@@ -173,6 +321,10 @@ public class HomeView {
         refresh.run();
 
         add.addActionListener(e -> {
+            if (controller.getAvailableQuantity(product) <= 0) {
+                message.setText("Produit en rupture de stock");
+                return;
+            }
             String error = controller.addToCart(product, quantity.getText());
             if (error != null) {
                 message.setText(error);
@@ -184,10 +336,13 @@ public class HomeView {
             }
             refreshCartButton();
         });
+
         return card;
     }
 
-    /** Met à jour le nombre d'articles affiché sur le bouton « Mon panier ». */
+    /**
+     * Met à jour le libellé du bouton panier avec le nombre total d'articles ajoutés.
+     */
     private void refreshCartButton() {
         cartButton.setText("Mon panier (" + controller.getCartItemCount() + ")");
     }
