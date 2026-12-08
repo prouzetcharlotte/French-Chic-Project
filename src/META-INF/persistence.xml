@@ -12,6 +12,7 @@
         <class>frenchchic.model.Product</class>
         <class>frenchchic.model.Order</class>
         <class>frenchchic.model.OrderLine</class>
+        <class>frenchchic.model.Category</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
