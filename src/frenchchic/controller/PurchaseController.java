@@ -15,6 +15,7 @@ import frenchchic.model.OrderLine;
 import frenchchic.model.Product;
 import frenchchic.persistence.OrderRepository;
 import frenchchic.persistence.ProductRepository;
+import frenchchic.model.BuyerInfoValidator;
 
 /**
  * Contrôleur du cas d'utilisation « Passer commande en ligne ».
@@ -262,30 +263,31 @@ public class PurchaseController {
      * @return null si la commande est enregistrée, sinon le message d'erreur à afficher
      *         (l'écran reste « informations de livraison »)
      */
-    public String validateOrder(String lastName, String firstName, String phone,
-            String email, String address) {
-        if (isBlank(lastName) || isBlank(firstName) || isBlank(phone)
-                || isBlank(email) || isBlank(address)) {
-            return "Information(s) manquante(s)";
-        }
-
-        String transactionNumber = orderRepository.nextTransactionNumber();
-        Order order = new Order(transactionNumber, lastName.trim(), firstName.trim(),
-                phone.trim(), email.trim(), address.trim(), cart);
-
-        // Le modèle ne connaît pas la persistance : Order.confirm() décrémente les stocks en
-        // mémoire, puis saveOrder() enregistre les stocks, la commande et ses lignes en une
-        // seule transaction JPA (sprint 3 : updateStock() est supprimée).
-        if (!order.confirm()) {
-            return stockErrorMessage(order);
-        }
-        orderRepository.saveOrder(order);
-
-        lastOrder = order;
-        cart.clear();
-        currentScreen = CONFIRMATION;
-        return null;
+public String validateOrder(String lastName, String firstName, String phone,
+        String email, String address) {
+    String validationError = BuyerInfoValidator.validate(
+            lastName, firstName, phone, email, address);
+    if (validationError != null) {
+        return validationError;
     }
+
+    String transactionNumber = orderRepository.nextTransactionNumber();
+    Order order = new Order(transactionNumber, lastName.trim(), firstName.trim(),
+            phone.trim(), email.trim(), address.trim(), cart);
+
+    // Le modèle ne connaît pas la persistance : Order.confirm() décrémente les stocks en
+    // mémoire, puis saveOrder() enregistre les stocks, la commande et ses lignes en une
+    // seule transaction JPA (sprint 3 : updateStock() est supprimée).
+    if (!order.confirm()) {
+        return stockErrorMessage(order);
+    }
+    orderRepository.saveOrder(order);
+
+    lastOrder = order;
+    cart.clear();
+    currentScreen = CONFIRMATION;
+    return null;
+}
 
     // ----- Écran de confirmation -----
 
