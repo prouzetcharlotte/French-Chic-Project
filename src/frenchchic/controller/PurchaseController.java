@@ -1,12 +1,13 @@
 package frenchchic.controller;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import frenchchic.model.BuyerInfoValidator;
 import frenchchic.model.Cart;
 import frenchchic.model.CartLine;
 import frenchchic.model.Category;
@@ -15,7 +16,6 @@ import frenchchic.model.OrderLine;
 import frenchchic.model.Product;
 import frenchchic.persistence.OrderRepository;
 import frenchchic.persistence.ProductRepository;
-import frenchchic.model.BuyerInfoValidator;
 
 /**
  * Contrôleur du cas d'utilisation « Passer commande en ligne ».
@@ -169,6 +169,17 @@ public class PurchaseController {
     }
 
     /**
+     * Renvoie le libellé du produit le plus populaire d'après les commandes enregistrées,
+     * ou {@code null} s'il n'y a encore aucune commande.
+     *
+     * @return le libellé du produit le plus populaire, ou {@code null} si aucun achat enregistré
+     */
+    public String getMostPopularProductLabel() {
+        Product popular = productRepository.findMostPopularProduct();
+        return (popular == null) ? null : popular.getName();
+    }
+
+    /**
      * Ajoute un produit au panier (le stock n'est pas modifié).
      *
      * @param product       produit choisi
@@ -263,31 +274,31 @@ public class PurchaseController {
      * @return null si la commande est enregistrée, sinon le message d'erreur à afficher
      *         (l'écran reste « informations de livraison »)
      */
-public String validateOrder(String lastName, String firstName, String phone,
-        String email, String address) {
-    String validationError = BuyerInfoValidator.validate(
-            lastName, firstName, phone, email, address);
-    if (validationError != null) {
-        return validationError;
+    public String validateOrder(String lastName, String firstName, String phone,
+            String email, String address) {
+        String validationError = BuyerInfoValidator.validate(
+                lastName, firstName, phone, email, address);
+        if (validationError != null) {
+            return validationError;
+        }
+
+        String transactionNumber = orderRepository.nextTransactionNumber();
+        Order order = new Order(transactionNumber, lastName.trim(), firstName.trim(),
+                phone.trim(), email.trim(), address.trim(), cart);
+
+        // Le modèle ne connaît pas la persistance : Order.confirm() décrémente les stocks en
+        // mémoire, puis saveOrder() enregistre les stocks, la commande et ses lignes en une
+        // seule transaction JPA (sprint 3 : updateStock() est supprimée).
+        if (!order.confirm()) {
+            return stockErrorMessage(order);
+        }
+        orderRepository.saveOrder(order);
+
+        lastOrder = order;
+        cart.clear();
+        currentScreen = CONFIRMATION;
+        return null;
     }
-
-    String transactionNumber = orderRepository.nextTransactionNumber();
-    Order order = new Order(transactionNumber, lastName.trim(), firstName.trim(),
-            phone.trim(), email.trim(), address.trim(), cart);
-
-    // Le modèle ne connaît pas la persistance : Order.confirm() décrémente les stocks en
-    // mémoire, puis saveOrder() enregistre les stocks, la commande et ses lignes en une
-    // seule transaction JPA (sprint 3 : updateStock() est supprimée).
-    if (!order.confirm()) {
-        return stockErrorMessage(order);
-    }
-    orderRepository.saveOrder(order);
-
-    lastOrder = order;
-    cart.clear();
-    currentScreen = CONFIRMATION;
-    return null;
-}
 
     // ----- Écran de confirmation -----
 
@@ -366,16 +377,6 @@ public String validateOrder(String lastName, String firstName, String phone,
      */
     private static Product asProduct(Object product) {
         return (Product) product;
-    }
-
-    /**
-     * Renvoie true si le texte est absent ou ne contient que des espaces.
-     *
-     * @param text texte saisi
-     * @return true si le texte est absent ou ne contient que des espaces
-     */
-    private static boolean isBlank(String text) {
-        return text == null || text.isBlank();
     }
 
     /**
