@@ -1,15 +1,22 @@
 package frenchchic.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -19,13 +26,16 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
+import javax.swing.border.AbstractBorder;
 
 import frenchchic.controller.PurchaseController;
 
 /**
  * Écran d'accueil du sprint 3 : affiche les boutons de filtrage par catégorie
  * (« Tous », « Pulls », « Robes », « Accessoires »), la recherche par mot-clé,
- * la grille des cartes produits (catégorie, libellé, prix, quantité disponible,
+ * la grille des cartes produits (avec bordure dorée pailletée et scintillante sur
+ * le produit le plus populaire : catégorie, libellé, prix, quantité disponible,
  * quantité et bouton « Ajouter au panier »), le bouton « Mon panier (n) » et
  * la zone de messages. La vue n'interagit qu'avec {@link PurchaseController}.
  */
@@ -44,6 +54,8 @@ public class HomeView {
     private JPanel productsGrid;
     /** Zone de message d'erreur ou d'information. */
     private JLabel message;
+    /** Libellé du produit le plus populaire courant (null si aucune commande). */
+    private String popularProductName;
     /** Champ de saisie du mot-clé de recherche. */
     private JTextField searchField;
     /** Boutons de catégorie indexés par libellé (« Tous » + catégories du catalogue). */
@@ -66,7 +78,7 @@ public class HomeView {
      * Construit et affiche la fenêtre d'accueil avec les catégories, la recherche et le catalogue.
      */
     public void open() {
-        frame = SwingTheme.createFrame("French Chic - Accueil", 980, 720);
+        frame = SwingTheme.createFrame("French Chic - Accueil", 980, 740);
 
         JPanel root = new JPanel(new BorderLayout(0, 12));
         root.setBackground(SwingTheme.BACKGROUND);
@@ -94,6 +106,7 @@ public class HomeView {
         centerPanel.add(gridContainer, BorderLayout.CENTER);
         root.add(centerPanel, BorderLayout.CENTER);
 
+        popularProductName = controller.getMostPopularProductLabel();
         selectedCategory = null;
         updateCategoryButtonStyles();
         refreshProducts(controller.getProducts(), false);
@@ -241,14 +254,42 @@ public class HomeView {
     }
 
     /**
-     * Construit la carte d'un produit : catégorie, libellé, prix, disponibilité, quantité et bouton.
+     * Construit la carte d'un produit : badge coup de cœur et bordure dorée pailletée
+     * si populaire, catégorie, libellé, prix, disponibilité, quantité et bouton.
      *
      * @param product référence opaque du produit fournie par le contrôleur
      * @return panneau représentant la carte du produit
      */
     private JPanel createProductCard(final Object product) {
+        String productLabel = controller.getProductLabel(product);
+        boolean isPopular = popularProductName != null && popularProductName.equals(productLabel);
+
         JPanel card = SwingTheme.createCard();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+
+        if (isPopular) {
+            GlitterGoldBorder glitterBorder = new GlitterGoldBorder(5, 13);
+            card.setBorder(glitterBorder);
+
+            Timer shimmerTimer = new Timer(180, ev -> {
+                if (!card.isShowing()) {
+                    ((Timer) ev.getSource()).stop();
+                    return;
+                }
+                glitterBorder.tick();
+                card.repaint();
+            });
+            shimmerTimer.start();
+
+            JLabel popularBadge = new JLabel("  \u2665 COUP DE C\u0152UR  ");
+            popularBadge.setOpaque(true);
+            popularBadge.setBackground(SwingTheme.HIGHLIGHT_BACKGROUND);
+            popularBadge.setForeground(SwingTheme.ACCENT_DARK);
+            popularBadge.setFont(SwingTheme.font(Font.BOLD, 11));
+            popularBadge.setAlignmentX(Component.CENTER_ALIGNMENT);
+            card.add(popularBadge);
+            card.add(Box.createVerticalStrut(8));
+        }
 
         String categoryName = controller.getProductCategory(product);
         JLabel categoryLabel = new JLabel(categoryName.toUpperCase());
@@ -256,7 +297,7 @@ public class HomeView {
         categoryLabel.setForeground(SwingTheme.SUBTLE_TEXT);
         categoryLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel name = new JLabel(controller.getProductLabel(product));
+        JLabel name = new JLabel(productLabel);
         name.setFont(SwingTheme.font(Font.PLAIN, 24));
         name.setForeground(SwingTheme.INK);
         name.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -345,5 +386,110 @@ public class HomeView {
      */
     private void refreshCartButton() {
         cartButton.setText("Mon panier (" + controller.getCartItemCount() + ")");
+    }
+
+    /**
+     * Bordure dorée pailletée et scintillante réservée au produit le plus populaire.
+     */
+    private static final class GlitterGoldBorder extends AbstractBorder {
+
+        private final int thickness;
+        private final int padding;
+        private final Random random = new Random(42L);
+        private final int[][] sparkles;
+        private int phase = 0;
+
+        GlitterGoldBorder(int thickness, int padding) {
+            this.thickness = thickness;
+            this.padding = padding;
+            this.sparkles = new int[48][3];
+            for (int i = 0; i < sparkles.length; i++) {
+                sparkles[i][0] = random.nextInt(1000);
+                sparkles[i][1] = random.nextInt(3);
+                sparkles[i][2] = random.nextInt(12);
+            }
+        }
+
+        void tick() {
+            phase = (phase + 1) % 12;
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            int total = thickness + padding;
+            return new Insets(total, total, total, total);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets insets) {
+            int total = thickness + padding;
+            insets.set(total, total, total, total);
+            return insets;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int inset = thickness / 2;
+                int bw = width - thickness;
+                int bh = height - thickness;
+
+                g2.setColor(new Color(212, 168, 52));
+                g2.setStroke(new BasicStroke(thickness, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.drawRect(x + inset, y + inset, bw, bh);
+
+                int perimeter = Math.max(1, 2 * (bw + bh));
+                for (int[] sp : sparkles) {
+                    int pos = (int) ((sp[0] / 1000.0) * perimeter);
+                    int[] pt = pointOnPerimeter(x + inset, y + inset, bw, bh, pos);
+                    int px = pt[0];
+                    int py = pt[1];
+
+                    int cycle = (phase + sp[2]) % 12;
+                    Color sparkleColor;
+                    if (cycle < 3) {
+                        sparkleColor = new Color(255, 253, 235);
+                    } else if (cycle < 7) {
+                        sparkleColor = new Color(255, 223, 105);
+                    } else {
+                        sparkleColor = new Color(176, 126, 24);
+                    }
+
+                    g2.setColor(sparkleColor);
+                    if (sp[1] == 0) {
+                        g2.fillOval(px - 2, py - 2, 4, 4);
+                    } else if (sp[1] == 1) {
+                        g2.setStroke(new BasicStroke(1.4f));
+                        g2.drawLine(px - 3, py, px + 3, py);
+                        g2.drawLine(px, py - 3, px, py + 3);
+                    } else {
+                        int[] xs = {px, px + 3, px, px - 3};
+                        int[] ys = {py - 3, py, py + 3, py};
+                        g2.fillPolygon(xs, ys, 4);
+                    }
+                }
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        private static int[] pointOnPerimeter(int x, int y, int w, int h, int pos) {
+            if (pos < w) {
+                return new int[] {x + pos, y};
+            }
+            pos -= w;
+            if (pos < h) {
+                return new int[] {x + w, y + pos};
+            }
+            pos -= h;
+            if (pos < w) {
+                return new int[] {x + w - pos, y + h};
+            }
+            pos -= w;
+            return new int[] {x, y + h - Math.min(pos, h)};
+        }
     }
 }

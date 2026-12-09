@@ -14,7 +14,9 @@ import frenchchic.model.Product;
  *
  * Sprint 3 : updateStock() est supprimée ; les stocks sont enregistrés par
  * OrderRepository.saveOrder(), dans la même transaction que la commande.
- * La recherche de produits par catégorie et par mot-clé est faite en JPQL par search().
+ * La recherche de produits par catégorie et par mot-clé est faite en JPQL par search(),
+ * et le produit le plus populaire est recherché via la relation bidirectionnelle
+ * Product - OrderLine.
  */
 public class ProductRepository {
 
@@ -85,6 +87,29 @@ public class ProductRepository {
                         "%" + escapeLike(withoutAccents(keyword)) + "%");
             }
             return query.getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Recherche le produit le plus populaire (plus grande quantité totale commandée)
+     * en s'appuyant sur la relation bidirectionnelle entre {@link Product} et
+     * {@link frenchchic.model.OrderLine}.
+     *
+     * @return le produit le plus commandé, ou {@code null} si aucune commande n'existe
+     */
+    public Product findMostPopularProduct() {
+        String jpql = "SELECT p FROM Product p JOIN p.orderLines ol "
+                + "GROUP BY p.id, p.name, p.description, p.price, p.stock, p.category "
+                + "ORDER BY SUM(ol.quantity) DESC, p.name ASC";
+
+        EntityManager em = Database.createEntityManager();
+        try {
+            TypedQuery<Product> query = em.createQuery(jpql, Product.class);
+            query.setMaxResults(1);
+            List<Product> results = query.getResultList();
+            return results.isEmpty() ? null : results.get(0);
         } finally {
             em.close();
         }
