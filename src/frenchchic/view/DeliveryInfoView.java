@@ -19,11 +19,17 @@ import javax.swing.JTextField;
 import frenchchic.controller.PurchaseController;
 
 /**
- * Écran « Informations de livraison » : achat en tant qu'invité, les 5 champs obligatoires
- * de l'acheteur, le montant à payer à la livraison et le bouton « Valider ma commande ».
- * La vue n'utilise que le contrôleur.
+ * Écran « Informations de livraison » du sprint 3 : achat en tant qu'invité, les 5 champs
+ * obligatoires de l'acheteur avec indications de format pour le téléphone et l'adresse mail,
+ * affichage des messages d'erreur, montant à payer à la livraison et bouton
+ * « Valider ma commande ». La vue n'utilise que {@link PurchaseController}.
  */
 public class DeliveryInfoView {
+
+    /** Indication de format affichée sous le champ numéro de téléphone. */
+    private static final String PHONE_FORMAT_HINT = "10 chiffres (les espaces sont acceptés)";
+    /** Indication de format affichée sous le champ adresse mail. */
+    private static final String EMAIL_FORMAT_HINT = "format nom@domaine.ext";
 
     /** Contrôleur du cas d'utilisation, seul interlocuteur de la vue. */
     private final PurchaseController controller;
@@ -31,7 +37,8 @@ public class DeliveryInfoView {
     private JFrame frame;
 
     /**
-     * Crée l'écran, sans l'afficher (l'affichage se fait avec open()).
+     * Crée l'écran « Informations de livraison » sans l'afficher (l'affichage se fait via
+     * {@link #open()}).
      *
      * @param controller contrôleur du cas d'utilisation, seul interlocuteur de la vue
      */
@@ -39,9 +46,11 @@ public class DeliveryInfoView {
         this.controller = controller;
     }
 
-    /** Construit et affiche la fenêtre des informations de livraison. */
+    /**
+     * Construit et affiche la fenêtre des informations de livraison.
+     */
     public void open() {
-        frame = SwingTheme.createFrame("French Chic - Informations de livraison", 900, 760);
+        frame = SwingTheme.createFrame("French Chic - Informations de livraison", 900, 800);
 
         JPanel root = new JPanel(new BorderLayout(0, 10));
         root.setBackground(SwingTheme.BACKGROUND);
@@ -61,14 +70,17 @@ public class DeliveryInfoView {
         card.add(guest);
         card.add(Box.createVerticalStrut(15));
 
-        // Formulaire : les 5 champs sont obligatoires
+        // Formulaire : les 5 champs sont obligatoires, avec rappel du format pour téléphone et mail
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
-        final JTextField lastName = addField(form, 0, "Nom *");
-        final JTextField firstName = addField(form, 1, "Prénom *");
-        final JTextField phone = addField(form, 2, "Numéro de téléphone *");
-        final JTextField email = addField(form, 3, "Adresse mail *");
-        final JTextField address = addField(form, 4, "Adresse de livraison *");
+        int nextRow = 0;
+        final JTextField lastName = addField(form, nextRow++, "Nom *", null);
+        final JTextField firstName = addField(form, nextRow++, "Prénom *", null);
+        final JTextField phone = addField(form, nextRow++, "Numéro de téléphone *", PHONE_FORMAT_HINT);
+        nextRow++;
+        final JTextField email = addField(form, nextRow++, "Adresse mail *", EMAIL_FORMAT_HINT);
+        nextRow++;
+        final JTextField address = addField(form, nextRow, "Adresse de livraison *", null);
         form.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(form);
         card.add(Box.createVerticalStrut(15));
@@ -89,7 +101,7 @@ public class DeliveryInfoView {
         paymentBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
         card.add(paymentBox);
 
-        // Zone de message d'erreur
+        // Zone de message d'erreur (champ manquant, téléphone invalide ou mail invalide)
         final JLabel message = SwingTheme.createMessageLabel();
         card.add(Box.createVerticalStrut(10));
         card.add(message);
@@ -121,14 +133,16 @@ public class DeliveryInfoView {
     }
 
     /**
-     * Ajoute une ligne « libellé + champ de saisie » au formulaire.
+     * Ajoute une ligne « libellé + champ de saisie » au formulaire, ainsi qu'une indication
+     * de format sous le champ lorsque {@code formatHint} est renseigné.
      *
-     * @param form  formulaire
-     * @param row   numéro de la ligne
-     * @param label libellé affiché à gauche
+     * @param form       panneau formulaire utilisant un {@link GridBagLayout}
+     * @param row        numéro de ligne du champ de saisie
+     * @param label      libellé affiché à gauche du champ
+     * @param formatHint indication de format affichée sous le champ, ou {@code null} si inutile
      * @return le champ de saisie créé
      */
-    private JTextField addField(JPanel form, int row, String label) {
+    private JTextField addField(JPanel form, int row, String label, String formatHint) {
         JLabel text = new JLabel(label);
         text.setFont(SwingTheme.font(Font.PLAIN, 17));
         text.setForeground(SwingTheme.SUBTLE_TEXT);
@@ -136,7 +150,7 @@ public class DeliveryInfoView {
         c.gridx = 0;
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
-        c.insets = new Insets(6, 0, 6, 25);
+        c.insets = new Insets(6, 0, formatHint == null ? 6 : 2, 25);
         form.add(text, c);
 
         JTextField field = SwingTheme.createTextField("");
@@ -146,8 +160,20 @@ public class DeliveryInfoView {
         c.gridy = row;
         c.weightx = 1.0;
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.insets = new Insets(6, 0, 6, 0);
+        c.insets = new Insets(6, 0, formatHint == null ? 6 : 2, 0);
         form.add(field, c);
+
+        if (formatHint != null) {
+            JLabel hint = new JLabel(formatHint);
+            hint.setFont(SwingTheme.font(Font.ITALIC, 13));
+            hint.setForeground(SwingTheme.SUBTLE_TEXT);
+            GridBagConstraints hintConstraints = new GridBagConstraints();
+            hintConstraints.gridx = 1;
+            hintConstraints.gridy = row + 1;
+            hintConstraints.anchor = GridBagConstraints.WEST;
+            hintConstraints.insets = new Insets(0, 2, 6, 0);
+            form.add(hint, hintConstraints);
+        }
         return field;
     }
 }
