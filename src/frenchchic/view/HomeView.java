@@ -393,12 +393,27 @@ public class HomeView {
      */
     private static final class GlitterGoldBorder extends AbstractBorder {
 
+        /** Épaisseur du trait doré, en pixels. */
         private final int thickness;
+        /** Marge intérieure entre la bordure et le contenu de la carte, en pixels. */
         private final int padding;
+        /** Générateur aléatoire à graine fixe : les paillettes sont placées toujours au même endroit. */
         private final Random random = new Random(42L);
+        /**
+         * Paillettes de la bordure. Pour chacune : position le long du périmètre (en
+         * millièmes), forme (0 : point, 1 : croix, 2 : losange) et décalage dans le cycle
+         * de scintillement.
+         */
         private final int[][] sparkles;
+        /** Étape courante du cycle de scintillement (de 0 à 11). */
         private int phase = 0;
 
+        /**
+         * Crée la bordure et tire au hasard 48 paillettes.
+         *
+         * @param thickness épaisseur du trait doré, en pixels
+         * @param padding marge intérieure entre la bordure et le contenu, en pixels
+         */
         GlitterGoldBorder(int thickness, int padding) {
             this.thickness = thickness;
             this.padding = padding;
@@ -410,6 +425,10 @@ public class HomeView {
             }
         }
 
+        /**
+         * Passe à l'étape suivante du cycle de scintillement. Appelée périodiquement par un
+         * Timer Swing, suivie d'un repaint() de la carte.
+         */
         void tick() {
             phase = (phase + 1) % 12;
         }
@@ -476,6 +495,18 @@ public class HomeView {
             }
         }
 
+        /**
+         * Calcule le point situé à une distance donnée le long du contour d'un rectangle,
+         * en partant du coin supérieur gauche et en tournant dans le sens des aiguilles
+         * d'une montre.
+         *
+         * @param x abscisse du coin supérieur gauche
+         * @param y ordonnée du coin supérieur gauche
+         * @param w largeur du rectangle
+         * @param h hauteur du rectangle
+         * @param pos distance parcourue le long du contour, en pixels
+         * @return coordonnées {x, y} du point
+         */
         private static int[] pointOnPerimeter(int x, int y, int w, int h, int pos) {
             if (pos < w) {
                 return new int[] {x + pos, y};
