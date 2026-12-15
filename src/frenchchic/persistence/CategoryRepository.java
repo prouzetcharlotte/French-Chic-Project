@@ -4,8 +4,16 @@ import frenchchic.model.Category;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 
+/**
+ * Accès aux catégories de produits enregistrées en base (couche Persistence).
+ *
+ * Sprint 3 : nouvelle classe. Elle relit les catégories (table category) via JPA, triées
+ * par nom. Comme les autres dépôts, elle est destinée à être appelée par le contrôleur
+ * (PurchaseController) et utilise les classes du métier (Category).
+ */
 public class CategoryRepository {
 
+    /** Gestionnaire d'entités JPA utilisé pour interroger la base. */
     private final EntityManager entityManager;
 
     /**
