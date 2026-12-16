@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Configuration JPA (sprint 3) : base SQLite frenchchic.db, accès par Hibernate. -->
+<persistence version="3.0" xmlns="https://jakarta.ee/xml/ns/persistence" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd">
+  <persistence-unit name="frenchchicPU" transaction-type="RESOURCE_LOCAL">
+    <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+    <!-- Entités enregistrées en base -->
+    <class>frenchchic.model.Product</class>
+    <class>frenchchic.model.Order</class>
+    <class>frenchchic.model.OrderLine</class>
+    <class>frenchchic.model.Category</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <!-- Fichier de la base, dans le dossier de lancement ; clés étrangères activées -->
+      <property name="jakarta.persistence.jdbc.driver" value="org.sqlite.JDBC"/>
+      <property name="jakarta.persistence.jdbc.url" value="jdbc:sqlite:frenchchic.db?foreign_keys=true"/>
+      <!-- SQL adapté à SQLite -->
+      <property name="hibernate.dialect" value="org.hibernate.community.dialect.SQLiteDialect"/>
+      <!-- Hibernate crée ou complète les tables à partir des entités -->
+      <property name="hibernate.hbm2ddl.auto" value="update"/>
+      <!-- SQLite n'accepte qu'un écrivain à la fois : une seule connexion -->
+      <property name="hibernate.connection.pool_size" value="1"/>
+      <property name="hibernate.show_sql" value="false"/>
+    </properties>
+  </persistence-unit>
+</persistence>
